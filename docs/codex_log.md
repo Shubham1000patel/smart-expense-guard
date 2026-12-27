@@ -6,7 +6,7 @@ Track completed project stages and the verification performed. Use one row per s
 | --- | --- | --- | --- | --- | --- |
 | Understand | 2026-12-27 | Captured the user problem, messy CSV assumptions, edge cases, MVP boundary, success checks, and open design questions in `docs/01_understand.md`. | GPT-6 (Codex) | Not exposed | Document reviewed and saved; no code checks applicable. |
 | Plan | 2026-12-27 | Added root project guidance in `AGENTS.md` and milestone plan in `docs/02_plan.md`. | GPT-6 (Codex) | Not exposed | Markdown structure and trailing whitespace checked; no code checks applicable. |
-| Build | — | Pending | — | — | Pending |
+| Build | 2026-12-27 | Implemented Milestone 3A: dependency list, deterministic synthetic CSV generator with import edge cases, TF-IDF/Logistic Regression trainer, and per-category robust Z-score anomaly detector. | GPT-6 (Codex) | Not exposed | Generator produced 500 rows; trainer excluded one blank-description row and saved the local model (synthetic holdout accuracy 1.000, not a real-world estimate); anomaly CLI flagged all 12 injected spikes. Ruff is unavailable and pytest was not run. |
 | Test | — | Pending | — | — | Pending |
 | Review | — | Pending | — | — | Pending |
 | Document | — | Pending | — | — | Pending |
