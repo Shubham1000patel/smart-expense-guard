@@ -135,7 +135,9 @@ def _category_labels(row_count: int) -> list[str]:
                 counts[index] -= 1
                 remainder += 1
 
-    labels = [category for category, count in zip(CATEGORIES, counts) for _ in range(count)]
+    labels = [
+        category for category, count in zip(CATEGORIES, counts) for _ in range(count)
+    ]
     return labels
 
 
@@ -197,17 +199,15 @@ def generate_transactions(row_count: int = 500, seed: int = 42) -> pd.DataFrame:
 
     unknown_merchant_index = reserve_index("Food")
     if unknown_merchant_index is not None:
-        rows[unknown_merchant_index]["description"] = "UPI payment to Unknown Merchant QZ-204"
+        rows[unknown_merchant_index]["description"] = (
+            "UPI payment to Unknown Merchant QZ-204"
+        )
 
     refund_index = reserve_index("Food")
     if refund_index is not None:
         rows[refund_index]["description"] = "UPI refund reversal from Corner Shop"
         rows[refund_index]["amount"] = abs(float(rows[refund_index]["amount"]))
         rows[refund_index]["type"] = "credit"
-
-    missing_description_index = reserve_index()
-    if missing_description_index is not None:
-        rows[missing_description_index]["description"] = ""
 
     missing_amount_index = reserve_index()
     if missing_amount_index is not None:
@@ -218,15 +218,21 @@ def generate_transactions(row_count: int = 500, seed: int = 42) -> pd.DataFrame:
     if duplicate_source_index is not None and duplicate_target_index is not None:
         rows[duplicate_target_index] = dict(rows[duplicate_source_index])
 
-    frame = pd.DataFrame(rows, columns=["date", "description", "amount", "type", "category"])
+    frame = pd.DataFrame(
+        rows, columns=["date", "description", "amount", "type", "category"]
+    )
     return frame.sort_values("date", kind="stable").reset_index(drop=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rows", type=int, default=500, help="number of synthetic transactions")
+    parser.add_argument(
+        "--rows", type=int, default=500, help="number of synthetic transactions"
+    )
     parser.add_argument("--seed", type=int, default=42, help="random seed")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="CSV output path")
+    parser.add_argument(
+        "--output", type=Path, default=DEFAULT_OUTPUT, help="CSV output path"
+    )
     args = parser.parse_args()
 
     transactions = generate_transactions(row_count=args.rows, seed=args.seed)

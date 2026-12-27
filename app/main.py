@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import io
+import pickle
 import re
+import zlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
+from zipfile import BadZipFile
 
 import joblib
 import pandas as pd
@@ -38,6 +41,20 @@ MAX_UPLOAD_ROWS = 10_000
 MAX_ERROR_DETAILS = 25
 REQUIRED_COLUMNS = {"date", "description", "amount", "type"}
 CENT = Decimal("0.01")
+_MODEL_LOAD_ERRORS = (
+    AttributeError,
+    BadZipFile,
+    EOFError,
+    ImportError,
+    IndexError,
+    KeyError,
+    OSError,
+    pickle.UnpicklingError,
+    TypeError,
+    ValueError,
+    zlib.error,
+)
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -58,8 +75,11 @@ def _load_categorizer() -> Any:
         )
     try:
         return joblib.load(MODEL_PATH)
-    except Exception:
-        raise HTTPException(status_code=503, detail="Categorizer model could not be loaded.") from None
+    except _MODEL_LOAD_ERRORS:
+        # Deserialization failures vary by model/library version; keep details private.
+        raise HTTPException(
+            status_code=503, detail="Categorizer model could not be loaded."
+        ) from None
 
 
 def _parse_date(value: str) -> str:
@@ -68,7 +88,8 @@ def _parse_date(value: str) -> str:
         raise ValueError("date is blank")
 
     try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+        iso_text = f"{text[:-1]}+00:00" if text.endswith("Z") else text
+        parsed = datetime.fromisoformat(iso_text).date()
         return parsed.isoformat()
     except ValueError:
         pass
@@ -76,7 +97,9 @@ def _parse_date(value: str) -> str:
     year_first = re.fullmatch(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", text)
     if year_first:
         try:
-            return date(int(year_first[1]), int(year_first[2]), int(year_first[3])).isoformat()
+            return date(
+                int(year_first[1]), int(year_first[2]), int(year_first[3])
+            ).isoformat()
         except ValueError as exc:
             raise ValueError("date is invalid") from exc
 
@@ -114,7 +137,9 @@ def _parse_amount(value: str) -> Decimal:
                 or re.fullmatch(indian_grouping, text)
             ):
                 raise ValueError("amount separators are ambiguous or invalid")
-        elif re.fullmatch(western_grouping, text) or re.fullmatch(indian_grouping, text):
+        elif re.fullmatch(western_grouping, text) or re.fullmatch(
+            indian_grouping, text
+        ):
             pass
         else:
             raise ValueError("comma decimal amounts are ambiguous")
@@ -126,7 +151,7 @@ def _parse_amount(value: str) -> Decimal:
         raise ValueError("amount is not numeric") from exc
     if not amount.is_finite():
         raise ValueError("amount must be finite")
-    if abs(amount) > Decimal("1000000000"):
+    if abs(amount) > Decimal(1_000_000_000):
         raise ValueError("amount exceeds the supported range")
     try:
         rounded_amount = amount.quantize(CENT)
@@ -137,7 +162,9 @@ def _parse_amount(value: str) -> Decimal:
     return amount
 
 
-def _normalize_type_and_amount(amount: Decimal, transaction_type: str) -> tuple[str, Decimal]:
+def _normalize_type_and_amount(
+    amount: Decimal, transaction_type: str
+) -> tuple[str, Decimal]:
     normalized_type = transaction_type.strip().casefold()
     if normalized_type in {"debit", "expense", "dr", "withdrawal"}:
         return "debit", -abs(amount)
@@ -152,9 +179,13 @@ def _ingest_frame(frame: pd.DataFrame) -> dict[str, Any]:
     missing_columns = REQUIRED_COLUMNS.difference(frame.columns)
     if missing_columns:
         missing = ", ".join(sorted(missing_columns))
-        raise HTTPException(status_code=422, detail=f"CSV is missing required columns: {missing}")
+        raise HTTPException(
+            status_code=400, detail=f"CSV is missing required columns: {missing}"
+        )
     if len(frame) > MAX_UPLOAD_ROWS:
-        raise HTTPException(status_code=413, detail=f"CSV exceeds the {MAX_UPLOAD_ROWS} row limit")
+        raise HTTPException(
+            status_code=413, detail=f"CSV exceeds the {MAX_UPLOAD_ROWS} row limit"
+        )
 
     categorizer = _load_categorizer()
     valid_rows: list[dict[str, Any]] = []
@@ -245,17 +276,28 @@ def dashboard() -> FileResponse:
 
 
 @app.post("/upload")
-async def upload_csv(file: UploadFile = File(...)) -> dict[str, Any]:
+async def upload_csv(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
     if not (file.filename or "").lower().endswith(".csv"):
         raise HTTPException(status_code=415, detail="Upload a CSV file")
     contents = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(contents) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="CSV exceeds the 5 MiB upload limit")
+        raise HTTPException(
+            status_code=413, detail="CSV exceeds the 5 MiB upload limit"
+        )
     try:
-        frame = pd.read_csv(io.BytesIO(contents), dtype=str, keep_default_na=False, encoding="utf-8-sig")
-    except (UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="CSV could not be parsed as UTF-8") from exc
+        frame = pd.read_csv(
+            io.BytesIO(contents), dtype=str, keep_default_na=False, encoding="utf-8-sig"
+        )
+    except (
+        UnicodeDecodeError,
+        pd.errors.ParserError,
+        pd.errors.EmptyDataError,
+        ValueError,
+    ) as exc:
+        raise HTTPException(
+            status_code=400, detail="CSV could not be parsed as UTF-8"
+        ) from exc
     return _ingest_frame(frame)
 
 
@@ -265,9 +307,18 @@ def load_demo_csv() -> dict[str, Any]:
     if not DEMO_CSV_PATH.is_file():
         raise HTTPException(status_code=404, detail="Synthetic demo CSV is unavailable")
     try:
-        frame = pd.read_csv(DEMO_CSV_PATH, dtype=str, keep_default_na=False, encoding="utf-8-sig")
-    except (UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="Synthetic demo CSV could not be read") from exc
+        frame = pd.read_csv(
+            DEMO_CSV_PATH, dtype=str, keep_default_na=False, encoding="utf-8-sig"
+        )
+    except (
+        UnicodeDecodeError,
+        pd.errors.ParserError,
+        pd.errors.EmptyDataError,
+        ValueError,
+    ) as exc:
+        raise HTTPException(
+            status_code=400, detail="Synthetic demo CSV could not be read"
+        ) from exc
     return _ingest_frame(frame)
 
 
@@ -293,7 +344,9 @@ def get_summary() -> dict[str, Any]:
 
 
 @app.get("/api/anomalies")
-def get_anomalies(limit: int = Query(default=100, ge=1, le=1_000)) -> list[dict[str, Any]]:
+def get_anomalies(
+    limit: int = Query(default=100, ge=1, le=1_000),
+) -> list[dict[str, Any]]:
     return list_flagged_anomalies(limit=limit, db_path=DEFAULT_DB_PATH)
 
 

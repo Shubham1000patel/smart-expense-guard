@@ -1,0 +1,21 @@
+# Local transaction data and exports
+data/*
+!data/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+
+# Locally generated model artifacts
+models/*
+!models/.gitkeep
+
+# Local environment, caches, and generated files
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

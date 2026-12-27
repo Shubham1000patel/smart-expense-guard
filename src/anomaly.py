@@ -42,14 +42,18 @@ def detect_anomalies(
     is_expense = categories.str.casefold() != "income"
 
     if "type" in result.columns:
-        transaction_types = result["type"].fillna("").astype(str).str.casefold().str.strip()
+        transaction_types = (
+            result["type"].fillna("").astype(str).str.casefold().str.strip()
+        )
         is_expense &= ~transaction_types.isin({"credit", "income"})
 
     result["is_anomaly"] = False
     result["anomaly_reason"] = ""
 
     for category in categories[is_expense].unique():
-        category_mask = categories.eq(category) & is_expense & amounts.notna() & amounts.ne(0)
+        category_mask = (
+            categories.eq(category) & is_expense & amounts.notna() & amounts.ne(0)
+        )
         indices = result.index[category_mask]
         values = amounts.loc[indices].abs().to_numpy(dtype=float)
         if len(values) < min_group_size:
@@ -84,7 +88,9 @@ def detect_anomalies(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT, help="transaction CSV path")
+    parser.add_argument(
+        "--input", type=Path, default=DEFAULT_INPUT, help="transaction CSV path"
+    )
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
     parser.add_argument("--min-group-size", type=int, default=DEFAULT_MIN_GROUP_SIZE)
     args = parser.parse_args()

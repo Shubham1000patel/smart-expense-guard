@@ -11,7 +11,7 @@ Smart Expense Categorizer & Anomaly Detector is a local-first Python project for
 - pytest for automated tests
 - Ruff for linting and formatting
 
-Use only dependencies declared in `pyproject.toml`. Prefer Python's standard library for CSV parsing and SQLite access unless a focused dependency is justified.
+Use only dependencies declared in the current project manifest (`requirements.txt` until project metadata is added). Prefer Python's standard library for CSV parsing and SQLite access unless a focused dependency is justified.
 
 ## Intended folder structure
 
@@ -31,13 +31,13 @@ Keep core logic in the installable `src/smart_expense_guard/` package. `app/` sh
 
 ## Setup and run commands
 
-Once `pyproject.toml` defines runtime and development dependencies and the package entry points, install the project in an isolated environment:
+Install the declared dependencies in an isolated environment:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
 ```
 
 Use these commands from the repository root:
