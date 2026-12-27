@@ -2,7 +2,7 @@
 
 Smart Expense Guard is a local-first project that turns bank and UPI CSV exports into a transaction list with reviewable category suggestions and unusual-spend flags.
 
-**Live demo:** _Coming in Step 7._
+**Live demo:** [smart-expense-guard-fkip.onrender.com](https://smart-expense-guard-fkip.onrender.com/)
 
 ## Problem and audience
 
