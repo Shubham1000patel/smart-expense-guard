@@ -10,6 +10,6 @@ Track completed project stages and the verification performed. Use one row per s
 | Build | 2026-12-27 | Implemented Milestone 3B: SQLite transaction storage, bounded CSV import and categorization/anomaly flow, summary/anomaly APIs, and responsive dashboard with synthetic demo loading. | GPT-6 (Codex) | Not exposed | App routes imported, the requested transaction schema initialized, and the local model was retrained for the installed Scikit-learn version. API behavior is covered by the Test milestone below. |
 | Test | 2026-12-27 | Added synthetic ML and isolated-database FastAPI tests for the generator, model predictions, anomaly flags, uploads, duplicate handling, filters, health, dashboard, and summaries. | GPT-6 (Codex) | Not exposed | `pytest -v`: 6 passed. `ruff check .`: passed. API tests used temporary SQLite databases; project data and model artifacts remain ignored. |
 | Review | — | Pending | — | — | Pending |
-| Document | — | Pending | — | — | Pending |
+| Document | 2026-12-27 | Replaced the placeholder README with the project overview, architecture, setup/run steps, test commands, API summary, synthetic-data safety note, and Step 7 live-demo placeholder. | GPT-6 (Codex) | Not exposed | Reviewed the README commands and directory/API descriptions against the current repository; documentation-only change, no code checks run. |
 | Ship | — | Pending | — | — | Pending |
 | Automate | — | Pending | — | — | Pending |
