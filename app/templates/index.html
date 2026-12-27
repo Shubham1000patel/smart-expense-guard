@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Expense Guard</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172620;
+        --muted: #5d6b63;
+        --line: #dce5de;
+        --surface: #ffffff;
+        --canvas: #f2f6f2;
+        --green: #147d56;
+        --green-dark: #0c6040;
+        --amber: #9b6413;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main { width: min(1120px, calc(100% - 32px)); margin: 34px auto 56px; }
+      header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+      h1, h2, p { margin-top: 0; }
+      h1 { margin-bottom: 5px; font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -0.04em; }
+      h2 { margin-bottom: 15px; font-size: 1.08rem; }
+      .subhead, .muted { color: var(--muted); }
+      .subhead { margin-bottom: 0; }
+      .panel, .kpi {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 8px 24px rgba(31, 59, 42, 0.04);
+      }
+      .upload-panel { padding: 20px; margin-bottom: 18px; }
+      .upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+      input[type="file"] { flex: 1 1 260px; min-width: 220px; color: var(--muted); }
+      button {
+        min-height: 42px;
+        border: 0;
+        border-radius: 10px;
+        padding: 0 16px;
+        background: var(--green);
+        color: white;
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      button:hover { background: var(--green-dark); }
+      button.secondary { background: #e7f3ec; color: var(--green-dark); }
+      button.secondary:hover { background: #d9ecdf; }
+      button:disabled { opacity: .6; cursor: wait; }
+      .hint { margin: 12px 0 0; font-size: .9rem; }
+      #message { min-height: 1.5em; margin: 12px 0 0; color: var(--muted); }
+      #message.error { color: #a23232; }
+      .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+      .kpi { padding: 17px 19px; }
+      .kpi-label { margin-bottom: 5px; color: var(--muted); font-size: .88rem; }
+      .kpi-value { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 720; letter-spacing: -.03em; }
+      .grid { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+      .panel { min-width: 0; padding: 20px; }
+      .category-list { display: grid; gap: 14px; }
+      .category-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+      .category-name { font-weight: 600; }
+      .category-amount { color: var(--muted); font-variant-numeric: tabular-nums; }
+      .bar-track { height: 8px; overflow: hidden; border-radius: 99px; background: #e9efeb; }
+      .bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #41b17c, #147d56); }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; text-align: left; }
+      th, td { padding: 11px 9px; border-bottom: 1px solid #edf1ee; vertical-align: top; }
+      th { color: var(--muted); font-size: .82rem; font-weight: 650; white-space: nowrap; }
+      td { font-size: .92rem; }
+      .description { min-width: 180px; }
+      .reason { min-width: 220px; color: var(--amber); }
+      .empty { padding: 16px 8px; color: var(--muted); }
+      .footnote { margin: 16px 2px 0; color: var(--muted); font-size: .85rem; }
+      @media (max-width: 760px) {
+        main { width: min(100% - 22px, 620px); margin-top: 24px; }
+        header { align-items: start; flex-direction: column; }
+        .kpis { grid-template-columns: 1fr; gap: 10px; }
+        .kpi { padding: 14px 16px; }
+        .grid { grid-template-columns: 1fr; }
+        .panel { padding: 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Smart Expense Guard</h1>
+          <p class="subhead">Import a CSV, review category suggestions, and inspect unusual spending.</p>
+        </div>
+      </header>
+
+      <section class="panel upload-panel" aria-labelledby="upload-title">
+        <h2 id="upload-title">Import transactions</h2>
+        <form id="upload-form" class="upload-row">
+          <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
+          <button id="upload-button" type="submit">Upload CSV</button>
+          <button id="demo-button" class="secondary" type="button">Load synthetic demo</button>
+        </form>
+        <p class="hint muted">Required columns: date, description, amount, type. Debit amounts are stored as negative; credit amounts as positive. Ambiguous dates and amounts are skipped for review.</p>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="kpis" aria-label="Expense summary">
+        <article class="kpi">
+          <p class="kpi-label">Total spend</p>
+          <p id="total-spend" class="kpi-value">₹0.00</p>
+        </article>
+        <article class="kpi">
+          <p class="kpi-label">Transactions stored</p>
+          <p id="transaction-count" class="kpi-value">0</p>
+        </article>
+        <article class="kpi">
+          <p class="kpi-label">Flagged for review</p>
+          <p id="anomaly-count" class="kpi-value">0</p>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="panel">
+          <h2>Spend by category</h2>
+          <div id="category-list" class="category-list"><p class="empty">No spending data yet.</p></div>
+        </article>
+        <article class="panel">
+          <h2>Flagged anomalies</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Transaction</th><th>Category</th><th>Amount</th><th>Why flagged</th></tr>
+              </thead>
+              <tbody id="anomaly-rows"><tr><td class="empty" colspan="5">No flagged transactions.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="footnote">An anomaly is a review signal, not a fraud finding.</p>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      const currencyFormatter = new Intl.NumberFormat("en-IN", {
+        style: "currency", currency: "INR", maximumFractionDigits: 2
+      });
+
+      function showMessage(text, isError = false) {
+        const message = document.getElementById("message");
+        message.textContent = text;
+        message.classList.toggle("error", isError);
+      }
+
+      async function responseJson(response) {
+        const body = await response.json();
+        if (!response.ok) {
+          const detail = typeof body.detail === "string" ? body.detail : "Request failed.";
+          throw new Error(detail);
+        }
+        return body;
+      }
+
+      function renderCategories(categoryTotals) {
+        const list = document.getElementById("category-list");
+        list.replaceChildren();
+        const categories = Object.entries(categoryTotals || {}).sort((a, b) => b[1] - a[1]);
+        if (categories.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty";
+          empty.textContent = "No spending data yet.";
+          list.append(empty);
+          return;
+        }
+        const maximum = Math.max(...categories.map(([, value]) => value), 1);
+        for (const [name, amount] of categories) {
+          const item = document.createElement("div");
+          const head = document.createElement("div");
+          head.className = "category-head";
+          const label = document.createElement("span");
+          label.className = "category-name";
+          label.textContent = name;
+          const value = document.createElement("span");
+          value.className = "category-amount";
+          value.textContent = currencyFormatter.format(amount);
+          head.append(label, value);
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          bar.style.width = `${Math.max(4, amount / maximum * 100)}%`;
+          track.append(bar);
+          item.append(head, track);
+          list.append(item);
+        }
+      }
+
+      function renderAnomalies(transactions) {
+        const body = document.getElementById("anomaly-rows");
+        body.replaceChildren();
+        if (transactions.length === 0) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.className = "empty";
+          cell.colSpan = 5;
+          cell.textContent = "No flagged transactions.";
+          row.append(cell);
+          body.append(row);
+          return;
+        }
+        for (const transaction of transactions) {
+          const row = document.createElement("tr");
+          for (const [text, className] of [
+            [transaction.date, ""],
+            [transaction.description, "description"],
+            [transaction.category, ""],
+            [currencyFormatter.format(Math.abs(transaction.amount)), ""],
+            [transaction.anomaly_reason, "reason"],
+          ]) {
+            const cell = document.createElement("td");
+            cell.textContent = text ?? "";
+            if (className) cell.className = className;
+            row.append(cell);
+          }
+          body.append(row);
+        }
+      }
+
+      async function refreshDashboard() {
+        const [summaryResponse, anomalyResponse] = await Promise.all([
+          fetch("/api/summary"),
+          fetch("/api/transactions?anomaly_only=true&limit=100"),
+        ]);
+        const [summary, anomalies] = await Promise.all([
+          responseJson(summaryResponse), responseJson(anomalyResponse),
+        ]);
+        document.getElementById("total-spend").textContent = currencyFormatter.format(summary.total_spend || 0);
+        document.getElementById("transaction-count").textContent = String(summary.transaction_count || 0);
+        document.getElementById("anomaly-count").textContent = String(summary.anomaly_count || 0);
+        renderCategories(summary.category_totals);
+        renderAnomalies(anomalies);
+      }
+
+      async function submitImport(url, options) {
+        const buttons = document.querySelectorAll("button");
+        buttons.forEach((button) => { button.disabled = true; });
+        showMessage("Processing CSV…");
+        try {
+          const result = await responseJson(await fetch(url, options));
+          showMessage(`Saved ${result.inserted} transaction(s); skipped ${result.duplicates_skipped} duplicate(s) and ${result.invalid_rows} invalid row(s).`);
+          await refreshDashboard();
+        } catch (error) {
+          showMessage(error.message || "Could not process the CSV.", true);
+        } finally {
+          buttons.forEach((button) => { button.disabled = false; });
+        }
+      }
+
+      document.getElementById("upload-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const fileInput = document.getElementById("csv-file");
+        if (!fileInput.files.length) return;
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+        submitImport("/upload", { method: "POST", body: formData });
+      });
+
+      document.getElementById("demo-button").addEventListener("click", () => {
+        submitImport("/demo", { method: "POST" });
+      });
+
+      refreshDashboard().catch(() => showMessage("Could not load dashboard data.", true));
+    </script>
+  </body>
+</html>
